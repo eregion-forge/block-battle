@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Block Brawl</title>
+<meta name="claude:search" content="Block Brawl is a browser fighting game in the style of classic arcade one-on-one brawlers, running on WebAssembly. A blocky pixel-art hero with red spiky hair and orange goggles, made from a child's crayon drawing, fights a shadow twin on a stage of grey stepped mountains and grass-topped dirt blocks. Play against the computer or a friend on one keyboard, with punches, kicks, jump kicks and a goggle beam special; touch buttons and gamepads also work. Winning unlocks a boss battle against Big Mouth, a giant twice as tall who opens his mouth wide to swallow you, chew and spit you out.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful arcade cabinet, proud of a kid's drawing
+   IDEA: the light-up drawing board the picture was made on, now a game screen
+   PICTURE: the fight itself, full width inside the blue board frame
+   COLOUR and TYPE: board blue, crayon maroon hair, goggle orange; Silkscreen pixel titles + Nunito
+   LAYOUT: modest title, framed game, touch pad, then controls and drawing-to-sprite card */
+:root{color-scheme:light dark;--bg:light-dark(#f3efe4,#101820);--ink:light-dark(#1c1a17,#eef2f4);--soft:light-dark(#5b564c,#a9b6bf);
+  --board:#1f6e9c;--board2:#175a82;--bezel:light-dark(#d4d8dc,#7f8a93);--hair:#8b1e2e;--gog:#d9822b;--card:light-dark(#fffdf6,#18242e);--line:light-dark(#d9d2c0,#2a3a47)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,40px) max(4vw,12px);max-width:1180px;margin:0 auto}
+h1,h2,.px{font-family:Silkscreen,monospace;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,48px);color:var(--hair)}
+:root[data-theme=dark] h1{color:#ff8f7a}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) h1{color:#ff8f7a}}
+h1 span{color:var(--gog)}
+.sub{color:var(--soft);margin:6px 0 0;max-width:62ch}
+.board{margin-top:18px;background:linear-gradient(160deg,var(--board),var(--board2));border-radius:28px;padding:clamp(10px,2.2vw,26px);box-shadow:0 18px 40px -18px #0b2a3d,inset 0 2px 0 #4ea0cf}
+.bezel{--bp:clamp(6px,1.2vw,14px);position:relative;padding:var(--bp)!important;background:var(--bezel);border-radius:16px;padding:clamp(6px,1.2vw,14px);box-shadow:inset 0 3px 8px #0004}
+.screen{position:relative;aspect-ratio:16/9;background:#000;border-radius:6px;overflow:hidden}
+canvas#g{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
+.leds{display:flex;gap:10px;justify-content:center;margin-top:10px}
+.leds i{width:26px;height:6px;border-radius:4px;background:#5fa7d1;box-shadow:inset 0 1px 2px #0005}
+.ov{position:absolute;inset:0;display:grid;place-items:center;background:#0c141bcc;color:#fff;padding:10px;overflow:auto}
+.ov[hidden]{display:none}
+#menu{inset:var(--bp);border-radius:6px}
+@media(max-width:700px){#menu{position:static;margin-top:var(--bp);border-radius:10px;padding:16px 12px;background:#0c141b}}
+.ov.end{background:linear-gradient(transparent 55%,#0c141bb0);align-items:end;padding-bottom:4%}
+.msg{font:700 clamp(13px,2vw,18px) Silkscreen,monospace;color:#ffd23a!important;text-shadow:2px 2px 0 #000}
+.msg:empty{display:none}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.panel{width:min(560px,100%);display:grid;gap:12px;text-align:center}
+.panel h2{font-size:clamp(24px,4.5vw,40px);color:#ffd23a;text-shadow:3px 3px 0 #000}
+.panel p{margin:0;color:#d5dde3;font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+.names{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;text-align:left}
+label{font-size:13px;color:#c5d1da;display:grid;gap:3px}
+input{font:700 16px Silkscreen,monospace;text-transform:uppercase;padding:8px 10px;border-radius:8px;border:2px solid #39506a;background:#0d1922;color:#fff;width:100%}
+input:focus-visible,button:focus-visible{outline:3px solid #ffd23a;outline-offset:2px}
+button{font:700 15px Silkscreen,monospace;min-height:44px;padding:8px 16px;border-radius:10px;border:0;cursor:pointer;background:#2c3f52;color:#fff;box-shadow:0 4px 0 #0008}
+button:active{transform:translateY(2px);box-shadow:0 2px 0 #0008}
+button.go{background:var(--gog);color:#1b0f04;font-size:17px}
+button.go.alt{background:#8b5cf6;color:#fff}
+.seg button{background:#1a2836;min-height:38px;font-size:13px;padding:6px 12px}
+.seg button[aria-pressed=true]{background:#ffd23a;color:#1a1200}
+.pad{display:none;justify-content:space-between;gap:16px;margin-top:14px;user-select:none;-webkit-user-select:none;touch-action:none}
+.touch .pad{display:flex}
+.dpad{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,58px)}
+.pad button{padding:0;border-radius:14px;font-size:20px;background:#0f3e5a;box-shadow:0 4px 0 #062233;touch-action:none}
+.pad button.on{background:#ffd23a;color:#000}
+.acts{display:grid;grid-template-columns:repeat(3,64px);gap:10px;align-items:end}
+.acts button{height:64px;border-radius:50%}
+.acts .b1{background:#b3313f}.acts .b2{background:#2b6fd6}.acts .b3{background:var(--gog);color:#1b0f04}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;margin-top:8px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}
+.card h2{font-size:22px;margin-bottom:12px;color:var(--board)}
+:root[data-theme=dark] .card h2{color:#7cc4ee}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .card h2{color:#7cc4ee}}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--soft);font-weight:800}
+kbd{font:700 12px Silkscreen,monospace;background:light-dark(#ece6d6,#24323e);border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:1px 6px;white-space:nowrap}
+.duo{display:grid;grid-template-columns:minmax(0,1.3fr) auto minmax(0,1fr);gap:12px;align-items:center}
+.duo img,.duo canvas{width:100%;border-radius:10px;display:block;border:1px solid var(--line)}
+.duo canvas{image-rendering:pixelated;background:#000}
+.arrow{font:700 28px Silkscreen,monospace;color:var(--gog)}
+.cap{font-size:13px;color:var(--soft);margin-top:10px}
+.tips{margin:12px 0 0;padding-left:18px;color:var(--soft);font-size:15px}
+@media(max-width:600px){table{font-size:13px}.dpad{grid-template-columns:repeat(3,50px);grid-template-rows:repeat(3,50px)}.acts{grid-template-columns:repeat(3,56px)}.acts button{height:56px}}
+</style>
+</head>
+<body>
+<main class="band">
+  <h1>Block <span>Brawl</span></h1>
+  <p class="sub">Goggles, from a crayon drawing, fights his shadow twin at the foot of the block mountain. Best of three rounds. Win the match and Big Mouth, a giant twice your size, comes crashing down for a boss battle.</p>
+
+  <div class="board">
+    <div class="bezel">
+      <div class="screen" id="screen">
+        <canvas id="g" width="400" height="225" aria-label="Fighting game screen"></canvas>
+        <div class="ov end" id="over" hidden>
+          <div class="panel">
+            <p id="overT" class="msg" aria-live="polite"></p>
+            <div class="row"><button class="go" id="again">Rematch</button><button id="toMenu">Menu</button></div>
+          </div>
+        </div>
+        <div class="ov" id="pause" hidden>
+          <div class="panel"><h2>Paused</h2><div class="row"><button class="go" id="resume">Resume</button><button id="quit">Quit to menu</button></div></div>
+        </div>
+      </div>
+      <div class="ov" id="menu">
+          <div class="panel">
+            <h2>Block Brawl</h2>
+            <div class="names">
+              <label>Player 1 name<input id="n1" maxlength="10" value="GOGGLES" autocomplete="off"></label>
+              <label>Player 2 name<input id="n2" maxlength="10" value="SHADE" autocomplete="off"></label>
+            </div>
+            <div class="row seg" role="group" aria-label="Computer difficulty">
+              <span style="font-size:13px;color:#c5d1da">CPU:</span>
+              <button data-lvl="0" aria-pressed="false">Easy</button>
+              <button data-lvl="1" aria-pressed="true">Normal</button>
+              <button data-lvl="2" aria-pressed="false">Hard</button>
+            </div>
+            <div class="row">
+              <button class="go" id="b1p">1 Player vs CPU</button>
+              <button class="go alt" id="b2p">2 Players</button>
+            </div>
+            <p id="status">Loading the WebAssembly engine…</p>
+          </div>
+        </div>
+    </div>
+    <div class="leds"><i></i><i></i><i></i></div>
+  </div>
+
+  <div class="pad" id="pad">
+    <div class="dpad">
+      <span></span><button data-b="4" aria-label="Jump">▲</button><span></span>
+      <button data-b="1" aria-label="Left">◀</button><span></span><button data-b="2" aria-label="Right">▶</button>
+      <span></span><button data-b="8" aria-label="Crouch">▼</button><span></span>
+    </div>
+    <div class="acts">
+      <button class="b1" data-b="16" aria-label="Punch">P</button>
+      <button class="b2" data-b="32" aria-label="Kick">K</button>
+      <button class="b3" data-b="64" aria-label="Goggle beam">★</button>
+    </div>
+  </div>
+</main>
+
+<section class="band grid">
+  <div class="card">
+    <h2>How to fight</h2>
+    <table>
+      <thead><tr><th>Move</th><th>Player 1</th><th>Player 2</th></tr></thead>
+      <tbody>
+        <tr><td>Walk / jump / crouch</td><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>Arrow keys</td></tr>
+        <tr><td>Punch</td><td><kbd>J</kbd></td><td><kbd>,</kbd> or <kbd>Num 1</kbd></td></tr>
+        <tr><td>Kick (jump kick in the air)</td><td><kbd>K</kbd></td><td><kbd>.</kbd> or <kbd>Num 2</kbd></td></tr>
+        <tr><td>Goggle beam</td><td><kbd>L</kbd>, or <kbd>↓</kbd> <kbd>→</kbd> + punch</td><td><kbd>/</kbd> or <kbd>Num 3</kbd></td></tr>
+        <tr><td>Block</td><td colspan="2">Hold away from your opponent</td></tr>
+        <tr><td>Escape the boss's swallow</td><td colspan="2">Walk away from his pull, jump, or hit him while his mouth opens</td></tr>
+        <tr><td>Pause</td><td colspan="2"><kbd>Esc</kbd></td></tr>
+      </tbody>
+    </table>
+    <ul class="tips">
+      <li>In 1-player mode the arrow keys with <kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> also work.</li>
+      <li>Crouch to duck under a beam, or jump right over your rival.</li>
+      <li>Gamepads work: the first pad is Player 1, the second is Player 2.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>From crayon to pixels</h2>
+    <div class="duo">
+      <img src="art.jpg" alt="The original crayon drawing: a blocky hero with red hair and orange goggles in front of grey mountains">
+      <span class="arrow" aria-hidden="true">→</span>
+      <canvas id="sprite" width="48" height="96" aria-label="The hero as a pixel sprite"></canvas>
+    </div>
+    <p class="cap">His spiky red hair, orange goggles, green eyes, black vest, belt and blue jeans became a 12-colour sprite. The stage is the drawing's grey mountain and grass-topped blocks.</p>
+    <div class="duo" style="margin-top:14px">
+      <img src="boss.jpg" alt="The paper cut-out boss: a giant blocky figure with pink hair, yellow goggles and a huge open mouth">
+      <span class="arrow" aria-hidden="true">→</span>
+      <canvas id="bsprite" width="88" height="172" aria-label="Big Mouth as a pixel sprite"></canvas>
+    </div>
+    <p class="cap">Big Mouth, the boss, came from the giant paper cut-out: pink hair, yellow goggles and a mouth that opens wide enough to swallow you whole. Jump away, walk out of his pull, or hit him while his mouth is opening to stop it.</p>
+  </div>
+</section>
+
+<script>
+{
+const W = 400, H = 225;
+const cv = document.getElementById('g'), ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+const menu = $('menu'), over = $('over'), pauseOv = $('pause'), status = $('status');
+let bossFight = false, bossPlayer = 1, nextAction = null;
+let ex = null, img = null, mode = 1, level = 1, paused = false, running = false;
+const store = { get(k){ try { return localStorage.getItem(k) } catch { return null } }, set(k,v){ try { localStorage.setItem(k,v) } catch {} } };
+for (const k of ['n1','n2']) { const v = store.get('bb-'+k); if (v) $(k).value = v; }
+const lv = store.get('bb-lvl'); if (lv !== null) setLevel(+lv);
+if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch');
+
+function setLevel(l){ level = l; document.querySelectorAll('[data-lvl]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.lvl === l)); }
+document.querySelectorAll('[data-lvl]').forEach(b => b.onclick = () => { setLevel(+b.dataset.lvl); store.set('bb-lvl', level); });
+
+/* ---------- sound: tiny synth ---------- */
+let ac = null;
+function audio(){ try { ac = ac || new AudioContext(); if (ac.state === 'suspended') ac.resume(); } catch {} }
+function tone(f0, f1, dur, type='square', vol=.15, noise=false){
+  if (!ac) return; const t = ac.currentTime, g = ac.createGain();
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); g.connect(ac.destination);
+  if (noise) {
+    const b = ac.createBuffer(1, ac.sampleRate * dur, ac.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const s = ac.createBufferSource(), fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = f0;
+    s.buffer = b; s.connect(fl); fl.connect(g); s.start(t); return;
+  }
+  const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  o.connect(g); o.start(t); o.stop(t + dur);
+}
+function sounds(s){
+  if (s & 1) { tone(1800, 0, .12, 'square', .25, true); tone(220, 60, .14, 'square', .12); }
+  if (s & 2) tone(900, 300, .08, 'triangle', .14);
+  if (s & 4) tone(2600, 0, .06, 'square', .06, true);
+  if (s & 8) tone(300, 900, .3, 'sawtooth', .09);
+  if (s & 16) { tone(400, 40, .7, 'sawtooth', .16); tone(600, 0, .5, 'square', .2, true); }
+  if (s & 32) { tone(392, 392, .15, 'square', .08); setTimeout(() => tone(523, 523, .2, 'square', .08), 160); }
+  if (s & 64) tone(200, 500, .1, 'triangle', .1);
+  if (s & 128) { tone(523, 523, .1, 'square', .1); setTimeout(() => tone(784, 784, .25, 'square', .1), 110); }
+  if (s & 512) { tone(500, 60, .9, 'sawtooth', .12); tone(90, 50, .9, 'triangle', .2); }
+  if (s & 1024) { tone(2400, 0, .25, 'square', .25, true); tone(180, 700, .2, 'square', .1); }
+  if (s & 2048) { tone(300, 0, .6, 'square', .35, true); tone(80, 30, .5, 'sine', .4); }
+  if (s & 256) [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, f, .18, 'square', .08), i * 120));
+}
+
+/* ---------- input ---------- */
+const keys = new Set(), tapped = new Set();
+const P1 = { KeyA:1, KeyD:2, KeyW:4, KeyS:8, KeyJ:16, KeyK:32, KeyL:64 };
+const P1alt = { ArrowLeft:1, ArrowRight:2, ArrowUp:4, ArrowDown:8, KeyZ:16, KeyX:32, KeyC:64, Space:4 };
+const P2 = { ArrowLeft:1, ArrowRight:2, ArrowUp:4, ArrowDown:8, Comma:16, Period:32, Slash:64, Numpad1:16, Numpad2:32, Numpad3:64 };
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.code === 'Escape' && running) { togglePause(); return; }
+  if (running && (e.code in P1 || e.code in P1alt || e.code in P2)) e.preventDefault();
+  keys.add(e.code); tapped.add(e.code);
+});
+addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+let touchBits = 0;
+document.querySelectorAll('#pad button').forEach(b => {
+  const bit = +b.dataset.b;
+  const on = e => { e.preventDefault(); audio(); touchBits |= bit; b.classList.add('on'); b.setPointerCapture?.(e.pointerId); };
+  const off = e => { e.preventDefault(); touchBits &= ~bit; b.classList.remove('on'); };
+  b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
+  b.addEventListener('contextmenu', e => e.preventDefault());
+});
+function padBits(i){
+  const p = navigator.getGamepads ? navigator.getGamepads()[i] : null; if (!p) return 0;
+  const bt = n => p.buttons[n] && p.buttons[n].pressed, ax = p.axes || [];
+  let b = 0;
+  if (bt(14) || ax[0] < -.5) b |= 1; if (bt(15) || ax[0] > .5) b |= 2;
+  if (bt(12) || ax[1] < -.5 || bt(4)) b |= 4; if (bt(13) || ax[1] > .5) b |= 8;
+  if (bt(2) || bt(0)) b |= 16; if (bt(3) || bt(1)) b |= 32; if (bt(5) || bt(7)) b |= 64;
+  return b;
+}
+function bits(map){ let b = 0; for (const k of keys) if (k in map) b |= map[k]; for (const k of tapped) if (k in map) b |= map[k]; return b; }
+
+/* ---------- engine ---------- */
+function writeName(i, s){
+  const clean = (s || '').toUpperCase().replace(/[^A-Z0-9 !.?-]/g, '').trim().slice(0, 10) || (i ? 'SHADE' : 'GOGGLES');
+  const p = ex.name_ptr(i), m = new Uint8Array(ex.memory.buffer, p, 16);
+  m.fill(0); for (let k = 0; k < clean.length; k++) m[k] = clean.charCodeAt(k);
+  return clean;
+}
+function draw(){
+  ex.render();
+  if (!img || img.data.buffer !== ex.memory.buffer) img = new ImageData(new Uint8ClampedArray(ex.memory.buffer, ex.fb_ptr(), W * H * 4), W, H);
+  const s = ex.shake();
+  ctx.setTransform(1, 0, 0, 1, s ? (Math.random() * 2 - 1) * Math.min(s, 4) : 0, s ? (Math.random() * 2 - 1) * Math.min(s, 3) : 0);
+  ctx.putImageData(img, 0, 0);
+  if (s) { ctx.setTransform(1,0,0,1,0,0); }
+}
+function start(m){
+  if (!ex) return;
+  audio(); mode = m;
+  const a = writeName(0, $('n1').value), b = writeName(1, m === 1 && !$('n2').value.trim() ? 'SHADE' : $('n2').value);
+  $('n1').value = a; $('n2').value = b; store.set('bb-n1', a); store.set('bb-n2', b);
+  bossFight = false;
+  ex.start_match(m === 1 ? 1 : 0, level);
+  menu.hidden = true; over.hidden = true; pauseOv.hidden = true; paused = false; running = true;
+  cv.focus?.();
+}
+function startBoss(){
+  audio(); bossFight = true;
+  const nm = writeName(0, (bossPlayer === 2 ? $('n2') : $('n1')).value);
+  writeName(1, 'BIG MOUTH');
+  ex.start_boss(level, bossPlayer === 2 ? 1 : 0);
+  over.hidden = true; pauseOv.hidden = true; paused = false; running = true;
+}
+function toMenu(){ ex.to_title(); running = false; paused = false; over.hidden = true; pauseOv.hidden = true; menu.hidden = false; }
+function togglePause(){ paused = !paused; pauseOv.hidden = !paused; }
+$('b1p').onclick = () => start(1); $('b2p').onclick = () => start(2);
+$('again').onclick = () => nextAction && nextAction(); $('toMenu').onclick = toMenu;
+$('resume').onclick = togglePause; $('quit').onclick = toMenu;
+
+let acc = 0, last = 0;
+function loop(t){
+  acc += Math.min(100, t - (last || t)); last = t;
+  while (acc >= 1000 / 60) {
+    acc -= 1000 / 60;
+    if (paused) continue;
+    const tb = touchBits | padBits(0);
+    let i1 = bits(P1) | (mode === 1 ? bits(P1alt) : 0) | tb;
+    let i2 = mode === 2 ? bits(P2) | padBits(1) : 0;
+    if (bossFight && bossPlayer === 2) { i1 = bits(P2) | padBits(1) | touchBits; i2 = 0; }
+    ex.step(i1, i2); tapped.clear();
+    const s = ex.take_sounds(); if (s) sounds(s);
+  }
+  draw();
+  if (running && ex.phase() === 4 && ex.phase_time() > 100 && over.hidden) {
+    const w = ex.winner(), again = $('again'), msg = $('overT');
+    if (!bossFight && (mode === 2 || w === 0)) {
+      bossPlayer = w === 1 ? 2 : 1;
+      msg.textContent = 'Something huge is coming...';
+      again.textContent = 'Fight the boss!'; nextAction = startBoss;
+    } else if (bossFight && w === 0) {
+      msg.textContent = 'You beat Big Mouth! Champion!';
+      again.textContent = 'Play again'; nextAction = () => start(mode);
+    } else if (bossFight) {
+      msg.textContent = 'Big Mouth wins this time.';
+      again.textContent = 'Try the boss again'; nextAction = startBoss;
+    } else {
+      msg.textContent = '';
+      again.textContent = 'Rematch'; nextAction = () => start(mode);
+    }
+    over.hidden = false;
+  }
+  requestAnimationFrame(loop);
+}
+
+(async () => {
+  try {
+    const buf = await (await fetch('game.wasm')).arrayBuffer();
+    const { instance } = await WebAssembly.instantiate(buf, {});
+    ex = instance.exports;
+    ex.init((Math.random() * 2 ** 31) | 0);
+    writeName(0, $('n1').value); writeName(1, $('n2').value);
+    draw();
+    const sp = $('sprite').getContext('2d'); sp.imageSmoothingEnabled = false;
+    sp.drawImage(cv, 108, 118, 48, 96, 0, 0, 48, 96);
+    ex.render_boss_preview(); ctx.putImageData(img, 0, 0);
+    const bp = $('bsprite').getContext('2d'); bp.imageSmoothingEnabled = false;
+    bp.drawImage(cv, 156, 36, 88, 172, 0, 0, 88, 172);
+    draw();
+    status.textContent = 'Pick a mode to start. Esc pauses.';
+    requestAnimationFrame(loop);
+  } catch (e) {
+    status.textContent = 'The game engine could not start in this browser (WebAssembly is needed).';
+    console.error(e);
+  }
+})();
+}
+</script>
+</body>
+</html>

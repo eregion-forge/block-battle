@@ -1,0 +1,48 @@
+# Block Brawl
+
+A one-on-one fighting game for the browser. The game engine is written in C and
+compiled to WebAssembly. Goggles and the boss, Big Mouth, come from a child's
+crayon drawing and paper cut-out.
+
+## Play it now
+
+`dist/` is already built. Copy everything in it to any static web host
+(GitHub Pages, Netlify, an S3 bucket, nginx and so on). To try it on your own computer:
+
+    cd dist && python3 -m http.server 8000
+
+Then open http://localhost:8000. Opening `index.html` straight from disk
+(file://) does not work, because browsers will not fetch `game.wasm` from a file URL.
+
+## Build it yourself
+
+Requirements: `make` and `clang` with the wasm32 target and `wasm-ld`
+(on Debian or Ubuntu: `apt install clang lld`; on macOS: `brew install llvm`,
+then `make CC=$(brew --prefix llvm)/bin/clang`).
+
+    make        # builds dist/
+    make zip    # also makes block-brawl-web.zip, ready to upload
+    make serve  # builds, then serves at http://localhost:8000
+    make clean
+
+## Layout
+
+    src/game.c        the whole game: rules, physics, AI, sprites, drawing (no libc)
+    web/index.html    page, controls, sound synth and the loop that drives the engine
+    assets/           photos of the original drawings shown on the page
+    dist/             the built, deployable game
+
+## How the two halves talk
+
+The browser calls into the engine with `init`, `start_match`, `start_boss`,
+`step(p1, p2)` (one 1/60 s tick with each player's buttons as a bitmask) and
+`render`. It then copies the 400x225 pixels at `fb_ptr()` onto a canvas.
+`take_sounds()` returns sound events as bit flags, which the page plays with Web Audio.
+
+Input bits: left 1, right 2, up 4, down 8, punch 16, kick 32, special 64.
+
+## Controls
+
+Player 1: W A S D to move, J punch, K kick, L goggle beam (or down, forward + punch).
+Player 2: arrow keys, `,` punch, `.` kick, `/` beam (or numpad 1, 2, 3).
+Esc pauses. Phones get on-screen buttons, and gamepads work too.
