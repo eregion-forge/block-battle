@@ -6,13 +6,16 @@ crayon drawing and paper cut-out.
 
 ## Play it now
 
-`dist/` is already built. Copy everything in it to any static web host
-(GitHub Pages, Netlify, an S3 bucket, nginx and so on). To try it on your own computer:
+Play in the browser at https://eregion-forge.github.io/block-battle/.
 
-    cd dist && python3 -m http.server 8000
+To run it on your own computer, build it (see below), then:
 
-Then open http://localhost:8000. Opening `index.html` straight from disk
-(file://) does not work, because browsers will not fetch `game.wasm` from a file URL.
+    make serve
+
+and open http://localhost:8000. To host it elsewhere, copy everything in
+`dist/` to any static web host (Netlify, an S3 bucket, nginx and so on).
+Opening `index.html` straight from disk (file://) does not work, because
+browsers will not fetch `game.wasm` from a file URL.
 
 ## Build it yourself
 
@@ -25,12 +28,23 @@ then `make CC=$(brew --prefix llvm)/bin/clang`).
     make serve  # builds, then serves at http://localhost:8000
     make clean
 
+## Continuous deployment
+
+`.github/workflows/pages.yml` runs on every push to `master` (or by hand from
+the Actions tab). It installs `clang` and `lld`, runs `make`, checks that
+`dist/game.wasm` is a valid WebAssembly module, and deploys `dist/` to
+GitHub Pages at https://eregion-forge.github.io/block-battle/.
+
+One-time setup: in the repository, open Settings → Pages and set Source to
+**GitHub Actions**.
+
 ## Layout
 
     src/game.c        the whole game: rules, physics, AI, sprites, drawing (no libc)
     web/index.html    page, controls, sound synth and the loop that drives the engine
     assets/           photos of the original drawings shown on the page
-    dist/             the built, deployable game
+    dist/             build output from `make` (not committed)
+    .github/workflows/pages.yml   CI: build the wasm and deploy to GitHub Pages
 
 ## How the two halves talk
 
